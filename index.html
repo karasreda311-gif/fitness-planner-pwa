@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fitness Planner</title>
+  <meta name="theme-color" content="#ff4b4b" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.css" />
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import {mount} from
+      "https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.js";
+
+    mount({
+      entrypoint: "app.py",
+      idbfsMountpoints: ["/mnt"],
+      files: {
+        "app.py": {url: "./app.py"},
+        "main.py": {url: "./main.py"},
+        "energy.py": {url: "./energy.py"},
+        "nutrition.py": {url: "./nutrition.py"},
+        "workouts.py": {url: "./workouts.py"},
+        "reports.py": {url: "./reports.py"},
+        "storage.py": {url: "./storage.py"},
+        "validation.py": {url: "./validation.py"},
+        "profile_user.py": {url: "./profile_user.py"},
+        "foods.csv": {url: "./foods.csv"},
+        "icon-512.png": {url: "./icon-512.png"}
+      }
+    }, document.getElementById("root"));
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js");
+    }
+  </script>
+</body>
+
+</html>
