@@ -33,6 +33,19 @@
       } catch (e) { return false; }
     }
 
+    // Same check, but inside a Web Worker (where Python runs)
+    function idbWorksInWorker() {
+      return new Promise((resolve) => {
+        try {
+          const code = 'try{const r=indexedDB.open("idb-test-w");r.onsuccess=()=>{r.result.close();postMessage(true)};r.onerror=()=>postMessage(false);}catch(e){postMessage(false)}';
+          const w = new Worker(URL.createObjectURL(new Blob([code])));
+          w.onmessage = (e) => { w.terminate(); resolve(e.data === true); };
+          w.onerror = () => resolve(false);
+          setTimeout(() => resolve(false), 3000);
+        } catch (e) { resolve(false); }
+      });
+    }
+
     const config = {
       entrypoint: "app.py",
       files: {
@@ -48,7 +61,7 @@
         "foods.csv": { url: "./foods.csv" }
       }
     };
-    if (await idbWorks()) {
+    if ((await idbWorks()) && (await idbWorksInWorker())) {
       config.idbfsMountpoints = ["/mnt"];   // data.json is saved here
     } else {
       document.getElementById("warn").style.display = "block";
