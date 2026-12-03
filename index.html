@@ -12,41 +12,13 @@
 </head>
 <body>
   <div id="root"></div>
-  <div id="warn" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:8px 12px;font:14px sans-serif;text-align:center">
-    Your browser blocks storage (private mode?). The app works, but your data will be lost when you close it. Open the link in a normal (non-private) browser window.
-  </div>
   <script type="module">
     import { mount } from
       "https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.js";
 
-    // Check that the browser allows IndexedDB (blocked in private mode, in-app browsers, etc.)
-    async function idbWorks() {
-      try {
-        if (!window.indexedDB) return false;
-        return await new Promise((resolve) => {
-          const r = indexedDB.open("idb-test");
-          r.onsuccess = () => { r.result.close(); indexedDB.deleteDatabase("idb-test"); resolve(true); };
-          r.onerror = () => resolve(false);
-          r.onblocked = () => resolve(false);
-          setTimeout(() => resolve(false), 3000);
-        });
-      } catch (e) { return false; }
-    }
-
-    // Same check, but inside a Web Worker (where Python runs)
-    function idbWorksInWorker() {
-      return new Promise((resolve) => {
-        try {
-          const code = 'try{const r=indexedDB.open("idb-test-w");r.onsuccess=()=>{r.result.close();postMessage(true)};r.onerror=()=>postMessage(false);}catch(e){postMessage(false)}';
-          const w = new Worker(URL.createObjectURL(new Blob([code])));
-          w.onmessage = (e) => { w.terminate(); resolve(e.data === true); };
-          w.onerror = () => resolve(false);
-          setTimeout(() => resolve(false), 3000);
-        } catch (e) { resolve(false); }
-      });
-    }
-
-    const config = {
+    // No idbfsMountpoints: the Python worker cannot open IndexedDB in this setup,
+    // so data.json lives in the app's memory while the app is open.
+    mount({
       entrypoint: "app.py",
       files: {
         "app.py": { url: "./app.py" },
@@ -60,13 +32,7 @@
         "profile_user.py": { url: "./profile_user.py" },
         "foods.csv": { url: "./foods.csv" }
       }
-    };
-    if ((await idbWorks()) && (await idbWorksInWorker())) {
-      config.idbfsMountpoints = ["/mnt"];   // data.json is saved here
-    } else {
-      document.getElementById("warn").style.display = "block";
-    }
-    mount(config, document.getElementById("root"));
+    }, document.getElementById("root"));
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js");
