@@ -1,6 +1,6 @@
 // Service worker: saves every file the app loads so it can open offline.
-// Change CACHE (v1 -> v2) whenever you upload new code.
-const CACHE = "fitness-v2";
+// Change CACHE (v3 -> v4) whenever you upload new code.
+const CACHE = "fitness-v3";
 const LOCAL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png",
   "app.py", "main.py", "energy.py", "nutrition.py", "workouts.py",
   "reports.py", "storage.py", "validation.py", "profile_user.py", "foods.csv"];
@@ -23,16 +23,38 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
-  const same = new URL(e.request.url).origin === self.location.origin;
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.protocol !== "http:" && url.protocol !== "https:") return;
+
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const save = (res) => { if (res && res.status === 200) cache.put(e.request, res.clone()); return res; };
-    if (same) {   // our own files: network first, so updates show up
-      try { return save(await fetch(e.request)); }
-      catch { return (await cache.match(e.request)) || Response.error(); }
+    const find = (r) => cache.match(r, { ignoreSearch: true, ignoreVary: true });
+    // opaque = files loaded without CORS (for example scripts inside workers)
+    const save = (res) => {
+      if (res && (res.status === 200 || res.type === "opaque")) {
+        cache.put(req, res.clone()).catch(() => {});
+      }
+      return res;
+    };
+
+    if (url.origin === self.location.origin) {
+      // our own files: network first, so updates show up
+      try { return save(await fetch(req)); }
+      catch (err) {
+        const hit = await find(req);
+        if (hit) return hit;
+        if (req.mode === "navigate") {
+          const page = (await find("./index.html")) || (await find("./"));
+          if (page) return page;
+        }
+        return Response.error();
+      }
     }
     // libraries (stlite, Python): cache first
-    return (await cache.match(e.request)) || save(await fetch(e.request));
+    const hit = await find(req);
+    if (hit) return hit;
+    return save(await fetch(req));
   })());
 });

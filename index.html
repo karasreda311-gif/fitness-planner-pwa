@@ -9,6 +9,24 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.css" />
+
+  <!-- Saving: Python (inside a Web Worker) sends the data with postMessage, and the
+       page keeps it in localStorage. This runs before stlite creates its worker. -->
+  <script>
+    (function () {
+      var NativeWorker = window.Worker;
+      window.Worker = class extends NativeWorker {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener("message", function (e) {
+            if (typeof e.data === "string" && e.data.indexOf("FITNESS_SAVE:") === 0) {
+              try { localStorage.setItem("fitness-data", e.data.slice(13)); } catch (err) {}
+            }
+          });
+        }
+      };
+    })();
+  </script>
 </head>
 <body>
   <div id="root"></div>
@@ -16,27 +34,40 @@
     import { mount } from
       "https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.js";
 
-    // No idbfsMountpoints: the Python worker cannot open IndexedDB in this setup,
-    // so data.json lives in the app's memory while the app is open.
-    mount({
-      entrypoint: "app.py",
-      files: {
-        "app.py": { url: "./app.py" },
-        "main.py": { url: "./main.py" },
-        "energy.py": { url: "./energy.py" },
-        "nutrition.py": { url: "./nutrition.py" },
-        "workouts.py": { url: "./workouts.py" },
-        "reports.py": { url: "./reports.py" },
-        "storage.py": { url: "./storage.py" },
-        "validation.py": { url: "./validation.py" },
-        "profile_user.py": { url: "./profile_user.py" },
-        "foods.csv": { url: "./foods.csv" }
-      }
-    }, document.getElementById("root"));
-
+    // 1) Register the service worker first, so every file the app downloads gets saved
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js");
+      try {
+        await navigator.serviceWorker.register("./sw.js");
+        await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) {
+          await new Promise((resolve) => {
+            navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+            setTimeout(resolve, 1500);
+          });
+        }
+      } catch (e) { /* the app still works online without it */ }
     }
+
+    // 2) Put the saved data (if any) back as data.json before the app starts
+    const files = {
+      "app.py": { url: "./app.py" },
+      "main.py": { url: "./main.py" },
+      "energy.py": { url: "./energy.py" },
+      "nutrition.py": { url: "./nutrition.py" },
+      "workouts.py": { url: "./workouts.py" },
+      "reports.py": { url: "./reports.py" },
+      "storage.py": { url: "./storage.py" },
+      "validation.py": { url: "./validation.py" },
+      "profile_user.py": { url: "./profile_user.py" },
+      "foods.csv": { url: "./foods.csv" }
+    };
+    try {
+      const saved = localStorage.getItem("fitness-data");
+      if (saved) files["data.json"] = saved;
+    } catch (e) { /* storage blocked: the app starts empty */ }
+
+    // 3) Start the app
+    mount({ entrypoint: "app.py", files: files }, document.getElementById("root"));
   </script>
 </body>
 </html>
