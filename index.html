@@ -1,6 +1,5 @@
 <!doctype html>
 <html lang="en">
-
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,37 +7,57 @@
   <meta name="theme-color" content="#ff4b4b" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.css" />
+  <link rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.css" />
 </head>
-
 <body>
   <div id="root"></div>
+  <div id="warn" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:8px 12px;font:14px sans-serif;text-align:center">
+    Your browser blocks storage (private mode?). The app works, but your data will be lost when you close it. Open the link in a normal (non-private) browser window.
+  </div>
   <script type="module">
-    import {mount} from
+    import { mount } from
       "https://cdn.jsdelivr.net/npm/@stlite/browser@1.1.0/build/stlite.js";
 
-    mount({
+    // Check that the browser allows IndexedDB (blocked in private mode, in-app browsers, etc.)
+    async function idbWorks() {
+      try {
+        if (!window.indexedDB) return false;
+        return await new Promise((resolve) => {
+          const r = indexedDB.open("idb-test");
+          r.onsuccess = () => { r.result.close(); indexedDB.deleteDatabase("idb-test"); resolve(true); };
+          r.onerror = () => resolve(false);
+          r.onblocked = () => resolve(false);
+          setTimeout(() => resolve(false), 3000);
+        });
+      } catch (e) { return false; }
+    }
+
+    const config = {
       entrypoint: "app.py",
-      idbfsMountpoints: ["/mnt"],
       files: {
-        "app.py": {url: "./app.py"},
-        "main.py": {url: "./main.py"},
-        "energy.py": {url: "./energy.py"},
-        "nutrition.py": {url: "./nutrition.py"},
-        "workouts.py": {url: "./workouts.py"},
-        "reports.py": {url: "./reports.py"},
-        "storage.py": {url: "./storage.py"},
-        "validation.py": {url: "./validation.py"},
-        "profile_user.py": {url: "./profile_user.py"},
-        "foods.csv": {url: "./foods.csv"},
-        "icon-512.png": {url: "./icon-512.png"}
+        "app.py": { url: "./app.py" },
+        "main.py": { url: "./main.py" },
+        "energy.py": { url: "./energy.py" },
+        "nutrition.py": { url: "./nutrition.py" },
+        "workouts.py": { url: "./workouts.py" },
+        "reports.py": { url: "./reports.py" },
+        "storage.py": { url: "./storage.py" },
+        "validation.py": { url: "./validation.py" },
+        "profile_user.py": { url: "./profile_user.py" },
+        "foods.csv": { url: "./foods.csv" }
       }
-    }, document.getElementById("root"));
+    };
+    if (await idbWorks()) {
+      config.idbfsMountpoints = ["/mnt"];   // data.json is saved here
+    } else {
+      document.getElementById("warn").style.display = "block";
+    }
+    mount(config, document.getElementById("root"));
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js");
     }
   </script>
 </body>
-
 </html>

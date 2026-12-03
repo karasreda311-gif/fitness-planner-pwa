@@ -4,7 +4,7 @@ import os
 import sys
 
 # In the browser (stlite) only /mnt is saved between visits (IndexedDB)
-if sys.platform == "emscripten":
+if sys.platform == "emscripten" and os.path.isdir("/mnt"):
     FOLDER = "/mnt"
 else:
     FOLDER = os.path.dirname(os.path.abspath(__file__))

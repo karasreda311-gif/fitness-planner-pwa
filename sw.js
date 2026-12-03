@@ -1,6 +1,6 @@
 // Service worker: saves every file the app loads so it can open offline.
 // Change CACHE (v1 -> v2) whenever you upload new code.
-const CACHE = "fitness-v1";
+const CACHE = "fitness-v2";
 const LOCAL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png",
   "app.py", "main.py", "energy.py", "nutrition.py", "workouts.py",
   "reports.py", "storage.py", "validation.py", "profile_user.py", "foods.csv"];
